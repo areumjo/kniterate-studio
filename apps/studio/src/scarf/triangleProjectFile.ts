@@ -1,5 +1,5 @@
 import { parseColorworkChartV1 } from '@kniterate-studio/chart-contract';
-import { cashmereDecrease, figCamelTarget, proportionalFigCamelTarget, originalFigCamelTarget, plannedBodyPlacement, planTriangle, triangleDraftKind, triangleTarget, type TriangleDesignId, type TrianglePalette, type TrianglePlan, type TriangleTarget } from './triangle';
+import { cashmereDecrease, figCamelTarget, proportionalFigCamelTarget, originalFigCamelTarget, tafiTarget214, plannedBodyPlacement, planTriangle, triangleDraftKind, triangleTarget, type TriangleDesignId, type TrianglePalette, type TrianglePlan, type TriangleTarget } from './triangle';
 
 export interface TriangleProject {
   id: TriangleDesignId;
@@ -21,9 +21,10 @@ export function parseTriangleProject(value: unknown): TriangleProject {
   const invalid = (details: string): never => { throw new Error(`The triangle project could not be opened. ${details}`); };
   if (draft.kind !== triangleDraftKind || draft.version !== 1) invalid('Unsupported triangle file version.');
   const id = draft.designId ?? (draft.title === 'Fig / Camel paisley' ? 'fig-camel' : 'atelier-paisley');
-  if (id !== 'fig-camel' && id !== 'atelier-paisley') return invalid('Unknown scarf design.');
+  if (id !== 'fig-camel' && id !== 'atelier-paisley' && id !== 'tafi-organic') return invalid('Unknown scarf design.');
   const dimensions = record(draft.targetCm);
-  const sizes = id === 'fig-camel' ? [figCamelTarget, proportionalFigCamelTarget, originalFigCamelTarget] : [triangleTarget];
+  const sizes = id === 'fig-camel' ? [figCamelTarget, proportionalFigCamelTarget, originalFigCamelTarget]
+    : id === 'tafi-organic' ? [triangleTarget, tafiTarget214] : [triangleTarget];
   const target = sizes.find(size => dimensions.longEdgeCm === size.longEdgeCm && dimensions.depthCm === size.depthCm);
   if (!target) return invalid('The scarf dimensions do not match the design.');
   const gauge = record(draft.gaugePer10cm);

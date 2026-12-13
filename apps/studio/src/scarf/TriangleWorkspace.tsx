@@ -3,7 +3,7 @@ import type { PixelCell } from '@knitlab/colorwork-core';
 import { ScarfPixelEditor } from './ScarfPixelEditor';
 import { ArrowLeft, Download, Ruler } from 'lucide-react';
 import artwork from '../../../../designs/atelier-paisley/composition-master.svg?raw';
-import { acrylicGauge, bedColumns, cashmereGauge, figCamelPalette, figCamelTarget, paisleyPalette, planTriangle, triangleCells, triangleDraft, triangleTarget, type TriangleDesignId, type TrianglePalette, type TrianglePlan } from './triangle';
+import { acrylicGauge, bedColumns, cashmereGauge, figCamelPalette, figCamelTarget, tafiPalette, paisleyPalette, planTriangle, triangleCells, triangleDraft, triangleTarget, type TriangleDesignId, type TrianglePalette, type TrianglePlan } from './triangle';
 import { type PaisleyRowCount, figCamelMask, paintFigCamelDetails } from './figCamelArtwork';
 import { TriangleKnitLayout } from './TriangleKnitLayout';
 import type { TriangleProject } from './triangleProjectFile';
@@ -17,6 +17,10 @@ const acrylic = gaugeOf(acrylicGauge);
 const cashmere = gaugeOf(cashmereGauge);
 
 const designs = {
+  'tafi-organic': {
+    title: 'Tafi · Organic Beige', target: triangleTarget, palette: tafiPalette,
+    description: 'paired paisleys at the point, nested leaf bands and scattered striped seeds',
+  },
   'atelier-paisley': {
     title: 'Atelier paisley triangle', target: triangleTarget, palette: paisleyPalette,
     description: 'floral paisleys and a vine border',
@@ -108,7 +112,7 @@ export function TriangleWorkspace({ id, opened, onClose }: { id: TriangleDesignI
     return designs[id];
   }, [id, opened, fieldRows]);
   const c3Decrease = opened ? opened.c3Decrease : id === 'fig-camel' && fieldRows === 9;
-  const defaultGauge = id === 'fig-camel' ? cashmere : acrylic;
+  const defaultGauge = id === 'atelier-paisley' ? acrylic : cashmere;
   const startingStitches = defaultGauge.stitches.toFixed(2);
   const startingRows = String(defaultGauge.rows);
   const [stitches, setStitches] = useState(() => opened?.stitchesPer10cm.toFixed(2) ?? startingStitches);
@@ -128,7 +132,7 @@ export function TriangleWorkspace({ id, opened, onClose }: { id: TriangleDesignI
   const plan = useMemo(() => opened?.plan ?? (valid ? planTriangle(stitchGauge, rowGauge, design.target) : null), [stitchGauge, rowGauge, valid, design, opened]);
 
   useEffect(() => {
-    if (!plan || opened) return;
+    if (!plan || opened || !('mask' in design)) return;
     let current = true;
     setError(null);
     void loadChart(plan, design.mask(), id === 'fig-camel', fieldRows).then(
@@ -217,7 +221,7 @@ export function TriangleWorkspace({ id, opened, onClose }: { id: TriangleDesignI
           ? <TriangleKnitLayout plan={chart.plan} image={layoutImage} target={design.target} />
           : <p>{error ?? 'Preparing the knit layout…'}</p>
         : view === 'pixels' ? chart && chart.plan === plan && preview
-          ? <ScarfPixelEditor plan={chart.plan} cells={chart.cells} palette={design.palette} reverse={reverse} image={preview}
+          ? <ScarfPixelEditor tafi={id === 'tafi-organic'} plan={chart.plan} cells={chart.cells} palette={design.palette} reverse={reverse} image={preview}
               onReverse={setReverse} onPaint={paint} undo={chart.past?.length ? () => history('past') : undefined}
               redo={chart.future?.length ? () => history('future') : undefined} />
           : <p>{error ?? 'Preparing stitch chart…'}</p>
@@ -271,15 +275,19 @@ export function TriangleWorkspace({ id, opened, onClose }: { id: TriangleDesignI
           {plan.columns > bedColumns && <p className="triangle-alert" role="status">{plan.columns} columns exceed the {bedColumns}-needle bed by {plan.columns - bedColumns}, before allowing room for transfers and feeders.</p>}
           {plan.growth > plan.transitions && <p className="triangle-alert" role="status">This gauge would require some rows to change width by more than one stitch.</p>}
         </>}
+        {id === 'tafi-organic' && <p><a href="?design=tafi-organic">Full-size chart</a> · <a href="?design=tafi-organic&amp;size=214">214-needle chart</a> · <a href="https://www.kujten.com/en-us/products/bandana-tafi-beige-organic-2">Kujten reference</a></p>}
         {id === 'fig-camel' && <p>Size and colour reference · <a href="https://guestinresidence.com/products/the-wild-rag-fig-camel">The Wild Rag, Fig/Camel</a></p>}
         <section className="triangle-construction">
           <h2>Construction</h2>
-          <p>One straight edge and one shaped edge. Both edges will be linked, following the joined paisley you preferred.</p>
+          {id === 'tafi-organic' ? <>
+            <p>Two-colour reversible jacquard chart of the printed Tafi. The fine fringe on its sloping edges is a separate finish.</p>
+            <p>These proportions require some increases on consecutive courses. The joined increase used on the Fig / Camel scarf takes two courses. Machine shaping for this outline needs a separate trial.</p>
+          </> : <><p>One straight edge and one shaped edge. Both edges will be linked, following the joined paisley you preferred.</p>
           {c3Decrease && <p>C4 (Fig) forms the joined increases. On each decrease, the two outer loops transfer one needle inward to opposite beds. The outer front stitch knits in C3 (Camel), then C4 (Fig) on the following course, as in the 398-pass cashmere swatch.</p>}
           {id === 'fig-camel' && design.target.everyOtherCourse && !c3Decrease && <p>The 510-pass joined swatch supplies both shaping methods. C4 (Fig) makes both front-bed splits over two courses. Each decrease transfers the two outer loops one needle inward onto opposite beds. The swatch spaced increases two or four courses apart and decreases three courses apart. This scarf schedules both every two courses.</p>}
           <h3>Machine file pending</h3>
           <p>{c3Decrease ? "The cashmere swatch used three-column tips and shaped every two courses. Full-width machine passes still need to be generated and checked." : <>{plan && design.target.everyOtherCourse ? 'Each width is held for two courses, including the center pair.' : plan && plan.coursesPerIncrease < 3 ? `The joined paisley averaged 3 rows per increase. This draft needs an increase every ${plan.coursesPerIncrease.toFixed(2)} rows on average.` : 'Check the shaping sequence and working room for the carriers at the widest point.'} The two-column swatch knitted. This chart uses {plan?.endColumns ?? 3}-column tips. Test that finish and the faster shaping before exporting the full scarf.</>}</p>
-          <p>Recheck sizing after swatching the final yarn. Allow room for transfers and parked feeders at the widest point.</p>
+          <p>Recheck sizing after swatching the final yarn. Allow room for transfers and parked feeders at the widest point.</p></>}
         </section>
       </aside>
     </main>

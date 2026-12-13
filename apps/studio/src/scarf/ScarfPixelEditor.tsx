@@ -3,20 +3,28 @@ import { pen, type PixelCell, type Point } from '@knitlab/colorwork-core';
 import { Redo2, Undo2 } from 'lucide-react';
 import type { TrianglePalette, TrianglePlan } from './triangle';
 
-const locations = {
+const paisleyLocations = {
   border: { name: 'Border curls', x: .56, y: .09 },
   field: { name: 'Small paisleys', x: .5, y: .32 },
   slope: { name: 'Sloping border', x: .72, y: .51 },
   centre: { name: 'Centre point', x: .5, y: .89 },
   tie: { name: 'Tie end', x: .093, y: .055 },
 };
-type Location = keyof typeof locations;
+type Location = keyof typeof paisleyLocations;
+const tafiLocations: typeof paisleyLocations = {
+  border: { name: 'Looped border', x: .6, y: .38 },
+  field: { name: 'Striped seeds', x: .5, y: .21 },
+  slope: { name: 'Diamond border', x: .67, y: .51 },
+  centre: { name: 'Paired paisleys', x: .5, y: .65 },
+  tie: { name: 'Tie end', x: .13, y: .08 },
+};
 
-export function ScarfPixelEditor({ plan, cells, image, reverse, palette, onReverse, onPaint, undo, redo }: {
-  plan: TrianglePlan; cells: number[][]; image: string; reverse: boolean; palette: TrianglePalette;
+export function ScarfPixelEditor({ plan, cells, image, reverse, palette, tafi = false, onReverse, onPaint, undo, redo }: {
+  tafi?: boolean; plan: TrianglePlan; cells: number[][]; image: string; reverse: boolean; palette: TrianglePalette;
   onReverse: (reverse: boolean) => void; onPaint: (stroke: PixelCell[]) => void;
   undo?: () => void; redo?: () => void;
 }) {
+  const locations = tafi ? tafiLocations : paisleyLocations;
   const viewport = useRef<HTMLDivElement>(null);
   const stroke = useRef<Point[] | null>(null);
   const [preview, setPreview] = useState<PixelCell[]>([]);

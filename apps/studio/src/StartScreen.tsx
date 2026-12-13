@@ -89,7 +89,7 @@ export function StartScreen({ onNew, onOpenProject, onOpenTriangle, onOpenMachin
         <button type="button" className="link-button" onClick={onBlank}>Start with a blank chart</button>
         <input ref={projectInput} className="file-input" type="file" accept="application/json,.json" aria-label="Project file" onChange={(event) => void openProject(event)} />
       </div>
-      <p className="local-note"><a href="?design=atelier-paisley">Atelier paisley triangle</a> · <a href="?design=fig-camel">Fig / Camel paisley</a></p>
+      <p className="local-note"><a href="?design=atelier-paisley">Atelier paisley triangle</a> · <a href="?design=fig-camel">Fig / Camel paisley</a> · <a href="?design=tafi-organic">Tafi · Organic Beige</a></p>
       {problem && <p className="start-problem" role="alert">{problem} <button type="button" className="link-button" onClick={() => projectInput.current?.click()}>Choose another file</button></p>}
       <p className="local-note">Your projects stay in this browser on this device. Save a project file to keep a copy elsewhere.</p>
     </div>

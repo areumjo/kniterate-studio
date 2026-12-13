@@ -7,7 +7,16 @@ export const cashmereGauge = { stitches: 48, widthCm: 11, rows: 30, heightCm: 5,
 export const acrylicGauge = { stitches: 21, widthCm: 5.5, rows: 81, heightCm: 18 };
 export const tipColumns = 3;
 export const triangleDraftKind = 'kniterate-studio-triangle-design';
-export type TriangleDesignId = 'atelier-paisley' | 'fig-camel';
+export type TriangleDesignId = 'atelier-paisley' | 'fig-camel' | 'tafi-organic';
+const tafiDepth214 = 214 * cashmereGauge.widthCm / cashmereGauge.stitches;
+export const tafiTarget214: TriangleTarget = {
+  longEdgeCm: triangleTarget.longEdgeCm * tafiDepth214 / triangleTarget.depthCm,
+  depthCm: tafiDepth214,
+};
+export const tafiPalette = [
+  { id: 'ecru', name: 'Ecru', hex: '#dbd3c1' },
+  { id: 'espresso', name: 'Espresso', hex: '#402d28' },
+] as const;
 export const bedColumns = 252;
 export const paisleyPalette = [
   { id: 'midnight', name: 'Midnight', hex: '#172b39' },
