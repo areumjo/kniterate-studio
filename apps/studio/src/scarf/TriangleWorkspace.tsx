@@ -32,9 +32,43 @@ const designs = {
     mask: figCamelMask,
   },
 } as const;
-type ScarfCrop = 'full' | 'centre' | 'tip' | 'motifs';
-const cropLabels = { full: 'Full scarf', centre: 'Centre detail', tip: 'Tie and edge', motifs: 'Paisley close-up' } as const;
-const cropFraction = { full: 1, centre: 0.37, tip: 0.2, motifs: 0.21 } as const;
+const cropLabels = {
+  full: 'Full scarf', centre: 'Centre detail', tip: 'Tie and edge', motifs: 'Paisley close-up',
+  point: 'Paired paisleys', garland: 'Garland', seeds: 'Seeds', tie: 'Tie and edge',
+} as const;
+type ScarfCrop = keyof typeof cropLabels;
+type ChartCrop = ScarfCrop | 'seedDetail' | 'leafDetail';
+const cropsByDesign: Record<TriangleDesignId, ScarfCrop[]> = {
+  'atelier-paisley': ['full', 'centre', 'tip'],
+  'fig-camel': ['full', 'centre', 'tip', 'motifs'],
+  'tafi-organic': ['full', 'centre', 'point', 'garland', 'seeds', 'tie'],
+};
+
+// Use the same whole-stitch rectangle for the canvas and its physical aspect ratio.
+function cropRect(plan: TrianglePlan, view: ChartCrop) {
+  const { rows, columns } = plan;
+  const frame = (widthFraction: number, topFraction = 0, depthFraction = 1, leftFraction?: number) => {
+    const width = Math.ceil(rows * widthFraction);
+    const left = leftFraction === undefined ? Math.floor((rows - width) / 2) : Math.floor(rows * leftFraction);
+    return { left, top: Math.floor(columns * topFraction), width, height: Math.ceil(columns * depthFraction) };
+  };
+  switch (view) {
+    case 'full': return frame(1);
+    case 'centre': return frame(0.37);
+    case 'motifs': return frame(0.21, 0, 0.34, 0.477);
+    case 'point': return frame(0.26, 0.46, 0.39);
+    case 'garland': return frame(0.28, 0.1, 0.45, 0.24);
+    case 'seeds': return frame(0.29, 0, 0.38);
+    // Matched detail windows for the 663-course editions, in worn orientation.
+    case 'seedDetail': return { left: 270, top: 31, width: 123, height: 54 };
+    case 'leafDetail': return { left: 255, top: 73, width: 153, height: 38 };
+    case 'tie':
+    case 'tip': {
+      const width = Math.ceil(rows * (view === 'tie' ? 0.25 : 0.2));
+      return { left: 0, top: 0, width, height: plan.widths[width - 1]! };
+    }
+  }
+}
 
 async function loadChart(plan: TrianglePlan, mask: string, contrastSelvedge: boolean, fieldRows: PaisleyRowCount): Promise<number[][]> {
   const url = URL.createObjectURL(new Blob([mask], { type: 'image/svg+xml' }));
@@ -56,7 +90,7 @@ async function loadChart(plan: TrianglePlan, mask: string, contrastSelvedge: boo
   }
 }
 
-function chartImage(plan: TrianglePlan, cells: number[][], reverse: boolean, view: ScarfCrop, palette: TrianglePalette, showEdges = false): string {
+function chartImage(plan: TrianglePlan, cells: number[][], reverse: boolean, view: ChartCrop, palette: TrianglePalette, showEdges = false): string {
   const canvas = document.createElement('canvas');
   canvas.width = plan.rows;
   canvas.height = plan.columns;
@@ -80,31 +114,59 @@ function chartImage(plan: TrianglePlan, cells: number[][], reverse: boolean, vie
   }
   if (view === 'full') return canvas.toDataURL();
   const crop = document.createElement('canvas');
-  crop.width = Math.ceil(plan.rows * cropFraction[view]);
-  crop.height = cropHeight(plan, view, crop.width);
-  const left = view === 'centre'
-    ? Math.floor((plan.rows - crop.width) / 2)
-    : view === 'motifs' ? Math.floor(plan.rows * 0.477) : 0;
-  crop.getContext('2d')!.drawImage(canvas, -left, 0);
+  const { left, top, width, height } = cropRect(plan, view);
+  crop.width = width;
+  crop.height = height;
+  crop.getContext('2d')!.drawImage(canvas, -left, -top);
   return crop.toDataURL();
 }
 
-function cropHeight(plan: TrianglePlan, view: ScarfCrop, columnsInImage: number) {
-  if (view === 'motifs') return Math.ceil(plan.columns * 0.34);
-  return view === 'tip' ? plan.widths[columnsInImage - 1]! : plan.columns;
-}
-
-function saveDraft(plan: TrianglePlan, cells: number[][], stitches: number, rows: number, design: Parameters<typeof triangleDraft>[4]) {
+function saveDraft(plan: TrianglePlan, cells: number[][], stitches: number, rows: number, design: Parameters<typeof triangleDraft>[4], fileName: string = design.id) {
   const blob = new Blob([JSON.stringify(triangleDraft(plan, cells, stitches, rows, design)) + '\n'], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${design.id}.kniterate-studio.json`;
+  link.download = `${fileName}.kniterate-studio.json`;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function TriangleWorkspace({ id, opened, onClose }: { id: TriangleDesignId; opened?: TriangleProject; onClose?: () => void }) {
+type Edition = { slug: string; name: string; project: TriangleProject };
+
+function EditionComparison({ previous, current, cells, crop, setCrop }: {
+  previous: Edition; current: Edition; cells: number[][]; crop: ScarfCrop; setCrop: (crop: ScarfCrop) => void;
+}) {
+  const detail = crop === 'seeds' ? 'seedDetail' : crop === 'garland' ? 'leafDetail' : crop;
+  const { plan, palette } = current.project;
+  const { width, height } = cropRect(plan, detail);
+  const aspectRatio = `${plan.lengthCm * width / plan.rows} / ${plan.depthCm * height / plan.columns}`;
+  return <>
+    <div className="view-switch triangle-view-switch" role="group" aria-label="Compare detail">
+      {cropsByDesign[current.project.id].map(key => <button type="button" key={key}
+        aria-pressed={key === crop} className={key === crop ? 'active' : ''} onClick={() => setCrop(key)}>
+        {cropLabels[key]}
+      </button>)}
+    </div>
+    <div className="triangle-comparison">
+      {palette.map((yarn, face) => [previous, current].map(item =>
+        <figure key={yarn.id + item.slug}>
+          <figcaption><strong>{item.name}</strong> · {yarn.name}</figcaption>
+          <img alt={`${item.name}, ${yarn.name} face, ${cropLabels[crop]}`} style={{ aspectRatio }}
+            className={crop === 'full' ? '' : 'triangle-stitches'}
+            src={chartImage(plan, item === current ? cells : item.project.cells, face === 1, detail, palette)} />
+        </figure>
+      ))}
+    </div>
+  </>;
+}
+
+export function TriangleWorkspace({ id, opened: initial, editions, onClose }: {
+  id: TriangleDesignId; opened?: TriangleProject; editions?: Edition[]; onClose?: () => void;
+}) {
+  const [selected, setSelected] = useState<Edition>();
+  const opened = selected?.project ?? initial;
+  const edition = editions?.find(item => item.project === opened);
+  const previous = edition && editions?.[editions.indexOf(edition) - 1];
   const fieldRows: PaisleyRowCount = new URLSearchParams(window.location.search).get('fieldRows') === '11' ? 11 : 9;
   const design = useMemo(() => {
     if (opened) return { ...designs[id], title: opened.title, target: opened.target, palette: opened.palette };
@@ -117,11 +179,14 @@ export function TriangleWorkspace({ id, opened, onClose }: { id: TriangleDesignI
   const startingRows = String(defaultGauge.rows);
   const [stitches, setStitches] = useState(() => opened?.stitchesPer10cm.toFixed(2) ?? startingStitches);
   const [rows, setRows] = useState(() => opened?.rowsPer10cm.toFixed(2) ?? startingRows);
-  const [reverse, setReverse] = useState(false);
-  const [crop, setCrop] = useState<ScarfCrop>(() =>
-    id === 'fig-camel' && new URLSearchParams(window.location.search).get('detail') === 'motifs' ? 'motifs' : 'full');
+  const [reverse, setReverse] = useState(() => !!editions && new URLSearchParams(window.location.search).get('face') === 'espresso');
+  const [crop, setCrop] = useState<ScarfCrop>(() => {
+    const detail = new URLSearchParams(window.location.search).get('detail');
+    return cropsByDesign[id].find(key => key === detail) ?? 'full';
+  });
   const [view, setView] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get('view');
+    if (requested === 'compare' && previous) return 'compare';
     return requested === 'knit' || requested === 'pixels' ? requested : 'scarf';
   });
   const [chart, setChart] = useState<{ plan: TrianglePlan; cells: number[][]; past?: number[][][]; future?: number[][][]; saved?: number[][] } | null>(() => opened ?? null);
@@ -145,6 +210,24 @@ export function TriangleWorkspace({ id, opened, onClose }: { id: TriangleDesignI
   const preview = useMemo(() => chart ? chartImage(chart.plan, chart.cells, reverse, view === 'pixels' ? 'full' : crop, design.palette) : null, [chart, reverse, view, crop, design]);
   const edited = Boolean(chart?.past?.length || chart?.future?.length);
   const dirty = edited && chart?.saved !== chart?.cells;
+  function switchEdition(next: Edition) {
+    if (next === edition || (dirty && !window.confirm('Switch editions and discard unsaved stitch edits?'))) return;
+    setSelected(next);
+    setChart(next.project);
+  }
+  useEffect(() => {
+    if (!edition) return;
+    const url = new URL(window.location.href);
+    if (edition.slug === 'tafi') url.searchParams.delete('edition');
+    else url.searchParams.set('edition', edition.slug);
+    if (crop === 'full') url.searchParams.delete('detail');
+    else url.searchParams.set('detail', crop);
+    if (reverse) url.searchParams.set('face', 'espresso');
+    else url.searchParams.delete('face');
+    if (view === 'scarf') url.searchParams.delete('view');
+    else url.searchParams.set('view', view);
+    window.history.replaceState(null, '', url);
+  }, [edition, crop, reverse, view]);
   useEffect(() => {
     if (!dirty) return;
     const beforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
@@ -175,7 +258,7 @@ export function TriangleWorkspace({ id, opened, onClose }: { id: TriangleDesignI
   }
   const layoutImage = useMemo(() => view === 'knit' && chart
     ? chartImage(chart.plan, chart.cells, false, 'full', design.palette, true) : null, [chart, view, design]);
-  const setScarfView = (next: 'scarf' | 'knit' | 'pixels') => {
+  const setScarfView = (next: 'scarf' | 'knit' | 'pixels' | 'compare') => {
     if (!opened) {
       const url = new URL(window.location.href);
       if (next === 'scarf') url.searchParams.delete('view');
@@ -188,9 +271,8 @@ export function TriangleWorkspace({ id, opened, onClose }: { id: TriangleDesignI
   const isAcrylic = stitchGauge === acrylic.stitches && rowGauge === acrylic.rows;
   const theme = new URLSearchParams(window.location.search).get('theme') === 'dark' ? 'dark' : 'light';
   const face = design.palette[reverse ? 1 : 0].name;
-  const cropWidth = chart ? Math.ceil(chart.plan.rows * cropFraction[crop]) : 1;
-  const cropDepth = chart ? cropHeight(chart.plan, crop, cropWidth) / chart.plan.columns : 1;
-  const previewAspect = chart ? `${chart.plan.lengthCm * cropWidth / chart.plan.rows} / ${chart.plan.depthCm * cropDepth}` : undefined;
+  const rect = chart && cropRect(chart.plan, crop);
+  const previewAspect = chart && rect ? `${chart.plan.lengthCm * rect.width / chart.plan.rows} / ${chart.plan.depthCm * rect.height / chart.plan.columns}` : undefined;
 
   return <div className="app-shell triangle-shell" data-theme={theme}>
     <header className="topbar">
@@ -201,12 +283,16 @@ export function TriangleWorkspace({ id, opened, onClose }: { id: TriangleDesignI
       <div className="triangle-top-spacer" />
       <button className="secondary-button" type="button" disabled={!chart || chart.plan !== plan}
         onClick={() => {
-          if (chart) { saveDraft(chart.plan, chart.cells, stitchGauge, rowGauge, { ...design, id, c3Decrease }); setChart({ ...chart, saved: chart.cells }); }
+          if (chart) {
+            saveDraft(chart.plan, chart.cells, stitchGauge, rowGauge, { ...design, id, c3Decrease },
+              edition ? `${id}-214-${edition.slug}` : id);
+            setChart({ ...chart, saved: chart.cells });
+          }
         }}>
         <Download size={15} /> Save project
       </button>
     </header>
-    <main className="triangle-main">
+    <main className={view === 'compare' ? 'triangle-main triangle-comparing' : 'triangle-main'}>
       <section className="triangle-preview" aria-labelledby="triangle-title">
         <div className="triangle-heading">
           <h1 id="triangle-title">{design.title}</h1>
@@ -214,10 +300,13 @@ export function TriangleWorkspace({ id, opened, onClose }: { id: TriangleDesignI
         </div>
         <div className="view-switch triangle-view-switch" role="group" aria-label="Design view">
           <button type="button" className={view === 'scarf' ? 'active' : ''} aria-pressed={view === 'scarf'} onClick={() => setScarfView('scarf')}>Scarf</button>
+          {previous && <button type="button" className={view === 'compare' ? 'active' : ''} aria-pressed={view === 'compare'} onClick={() => setScarfView('compare')}>Side by side</button>}
           <button type="button" className={view === 'pixels' ? 'active' : ''} aria-pressed={view === 'pixels'} onClick={() => setScarfView('pixels')}>Pixel editor</button>
           <button type="button" className={view === 'knit' ? 'active' : ''} aria-pressed={view === 'knit'} onClick={() => setScarfView('knit')}>Knit layout</button>
         </div>
-        {view === 'knit' ? chart && layoutImage && chart.plan === plan
+        {view === 'compare' && previous && edition && chart
+          ? <EditionComparison previous={previous} current={edition} cells={chart.cells} crop={crop} setCrop={setCrop} />
+        : view === 'knit' ? chart && layoutImage && chart.plan === plan
           ? <TriangleKnitLayout plan={chart.plan} image={layoutImage} target={design.target} />
           : <p>{error ?? 'Preparing the knit layout…'}</p>
         : view === 'pixels' ? chart && chart.plan === plan && preview
@@ -232,7 +321,7 @@ export function TriangleWorkspace({ id, opened, onClose }: { id: TriangleDesignI
             <button type="button" className={reverse ? 'active' : ''} aria-pressed={reverse} onClick={() => setReverse(true)}>{design.palette[1].name} face</button>
           </div>
           <div className="view-switch" role="group" aria-label="Scarf detail">
-            {(id === 'fig-camel' ? (['full', 'centre', 'tip', 'motifs'] as const) : (['full', 'centre', 'tip'] as const)).map((item) => <button key={item} type="button"
+            {cropsByDesign[id].map((item) => <button key={item} type="button"
               className={crop === item ? 'active' : ''} aria-pressed={crop === item}
               onClick={() => setCrop(item)}>{cropLabels[item]}</button>)}
           </div>
@@ -251,6 +340,14 @@ export function TriangleWorkspace({ id, opened, onClose }: { id: TriangleDesignI
         </>}
       </section>
       <aside className="triangle-setup" aria-label="Scarf sizing and construction">
+        {editions && view === 'scarf' && <section className="triangle-editions">
+          <h2>Compare designs</h2>
+          <div className="view-switch" role="group" aria-label="214-needle design">
+            {editions.map(item => <button key={item.slug} type="button"
+              className={item === edition ? 'active' : ''} aria-pressed={item === edition}
+              onClick={() => switchEdition(item)}>{item.name}</button>)}
+          </div>
+        </section>}
         <h2><Ruler size={16} /> Gauge</h2>
         <div className="triangle-gauge">
           <label>Stitches per 10 cm <input type="number" min="5" max="100" step="0.01" value={stitches} readOnly={!!opened || edited} onChange={(event) => setStitches(event.target.value)} /></label>
@@ -280,7 +377,7 @@ export function TriangleWorkspace({ id, opened, onClose }: { id: TriangleDesignI
         <section className="triangle-construction">
           <h2>Construction</h2>
           {id === 'tafi-organic' ? <>
-            <p>Two-colour reversible jacquard chart of the printed Tafi. The fine fringe on its sloping edges is a separate finish.</p>
+            <p>Two-colour reversible jacquard inspired by the printed Tafi. The fine fringe on its sloping edges is a separate finish.</p>
             <p>These proportions require some increases on consecutive courses. The joined increase used on the Fig / Camel scarf takes two courses. Machine shaping for this outline needs a separate trial.</p>
           </> : <><p>One straight edge and one shaped edge. Both edges will be linked, following the joined paisley you preferred.</p>
           {c3Decrease && <p>C4 (Fig) forms the joined increases. On each decrease, the two outer loops transfer one needle inward to opposite beds. The outer front stitch knits in C3 (Camel), then C4 (Fig) on the following course, as in the 398-pass cashmere swatch.</p>}

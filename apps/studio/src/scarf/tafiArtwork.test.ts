@@ -10,6 +10,22 @@ const tiles: { sizes: Record<'214' | 'full', Record<string, Tile>> } = JSON.pars
 
 describe('Tafi repeated motifs', () => {
   for (const [size, source] of [['214', compactSource], ['full', fullSource]] as const) {
+    it(`mirrors the ${size} border around the centre course`, () => {
+      const { plan } = parseTriangleProject(JSON.parse(source));
+      const motifs = tiles.sizes[size];
+      expect(motifs['Slope diamonds']?.origins).toHaveLength(22);
+      expect(motifs['Hem bar']?.origins).toHaveLength(82);
+      const leaves = Object.entries(motifs).filter(([name]) => /^Leaf -?\d+$/.test(name));
+      expect(leaves.flatMap(([, tile]) => tile.origins)).toHaveLength(17);
+      for (const [name, tile] of Object.entries(motifs)) {
+        // The scattered seeds turn independently. Single motifs sit on the axis.
+        if (name.startsWith('Field seed') || tile.origins.length + tile.mirroredOrigins.length === 1) continue;
+        const width = tile.bitmap[0]!.length;
+        const reflected = tile.origins.map(([x, y]) => [plan.rows - x - width, y]);
+        expect(tile.mirroredOrigins, name).toEqual(reflected);
+      }
+    });
+
     it(`matches the repeat tiles in the saved ${size} chart, including their openings`, () => {
       const file = JSON.parse(source);
       const { cells, plan } = parseTriangleProject(file);
@@ -24,8 +40,15 @@ describe('Tafi repeated motifs', () => {
               const course = x + dx;
               const needle = y + dy;
               const width = plan.widths[course];
-              if (mark === ' ' || width === undefined || needle < file.reservedEdgeColumns ||
-                  needle >= width - file.reservedEdgeColumns) return;
+              if (mark === ' ') return;
+              if (width === undefined || needle < file.reservedEdgeColumns || needle >= width - file.reservedEdgeColumns) {
+                // Only these motifs intentionally run into the straight top edge.
+                if (mark === '#' && !(needle < file.reservedEdgeColumns &&
+                  ['Upper petals', 'Top seed', 'Tie blossom'].includes(name))) {
+                  throw new Error(`${name} clipped at course ${course}, needle ${needle}`);
+                }
+                return;
+              }
               if (cells[course]?.[needle] !== Number(mark === '#')) {
                 throw new Error(`${name} at course ${course}, needle ${needle} differs from its tile`);
               }
@@ -38,7 +61,7 @@ describe('Tafi repeated motifs', () => {
           }
         }
       }
-      expect(placements).toBe(399);
+      expect(placements).toBe(409);
     });
   }
 });

@@ -7,6 +7,7 @@
 .triangle-heading h1 { margin: 0; font: 400 clamp(29px, 3.5vw, 50px) Georgia, serif; }
 .triangle-heading p { margin: 5px 0 22px; color: var(--ink-2); }
 .triangle-toolbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-bottom: 12px; }
+.triangle-toolbar .view-switch { flex-wrap: wrap; }
 .triangle-figure { margin: 0; }
 .triangle-stage { min-height: 230px; display: grid; place-items: center; padding: clamp(12px, 3vw, 36px); border: 1px solid var(--line); background: var(--paper-2); border-radius: 6px; }
 .triangle-stage img { display: block; width: 100%; max-width: 1040px; height: auto; }
@@ -17,6 +18,17 @@
 .triangle-setup { padding: 24px 19px; background: var(--panel); border-left: 1px solid var(--line); }
 .triangle-setup h2, .triangle-setup h3 { display: flex; gap: 7px; align-items: center; margin: 0 0 13px; font-size: 15px; }
 .triangle-setup h3 { margin: 15px 0 0; font-size: 13px; }
+.triangle-editions { padding-bottom: 16px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
+.triangle-editions .view-switch button { flex: 1; padding-inline: 6px; }
+.triangle-main.triangle-comparing { grid-template-columns: minmax(0, 1fr); }
+.triangle-comparing .triangle-setup { display: none; }
+.triangle-comparing .triangle-preview { width: 100%; max-width: 1400px; margin-inline: auto; }
+.triangle-comparison { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px 14px; }
+.triangle-comparison figure { margin: 0; }
+.triangle-comparison figcaption { color: var(--ink-2); font-size: 13px; margin-bottom: 8px; }
+.triangle-comparison strong { font: 400 21px Georgia, serif; color: var(--ink); }
+.triangle-comparison img { display: block; width: 100%; background: var(--paper-2); border-radius: 5px; }
+.triangle-comparison .triangle-stitches { image-rendering: pixelated; }
 .triangle-gauge { display: grid; gap: 8px; }
 .triangle-gauge label { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
 .triangle-gauge input { width: 85px; padding: 5px 6px; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--paper); color: var(--ink); }
@@ -31,7 +43,7 @@
 @media (max-width: 460px) {
   .triangle-shell .file-name { display: none; }
 }
-.triangle-view-switch { width: fit-content; margin: 0 0 12px; }
+.triangle-view-switch { flex-wrap: wrap; width: fit-content; margin: 0 0 12px; }
 .triangle-layout-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .triangle-layout-top h2, .triangle-reference h3 { margin: 8px 0; font-size: 17px; }
 .triangle-layout-top p, .triangle-reference p, .triangle-reference label, .triangle-reference a { font-size: 13px; line-height: 1.45; }
